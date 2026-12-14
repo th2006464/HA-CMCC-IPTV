@@ -1,6 +1,9 @@
 package io.github.th2006464.hacmcciptv;
 
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -29,6 +32,9 @@ public final class MainActivity extends Activity {
     private boolean loading;
     private boolean active;
     private boolean playRequested;
+    private boolean television;
+    private LinearLayout touchControls;
+    private TextView listStatus;
     private VideoView video;
     private LinearLayout panel;
     private LinearLayout list;
@@ -41,7 +47,13 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().getDecorView().setSystemUiVisibility(5894);
+        UiModeManager uiMode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        television = uiMode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION
+                || getPackageManager().hasSystemFeature("android.software.leanback");
+        if (television) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            getWindow().getDecorView().setSystemUiVisibility(5894);
+        }
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(Color.BLACK);
         video = new VideoView(this);
@@ -52,6 +64,7 @@ public final class MainActivity extends Activity {
         status.setPadding(dp(20), dp(12), dp(20), dp(12));
         status.setBackgroundColor(0xda101c31);
         FrameLayout.LayoutParams bottom = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        if (!television) bottom.bottomMargin = dp(58);
         screen.addView(status, bottom);
 
         panel = new LinearLayout(this);
@@ -59,10 +72,14 @@ public final class MainActivity extends Activity {
         panel.setPadding(dp(22), dp(20), dp(22), dp(18));
         panel.setBackgroundColor(0xf5101c31);
         int width = Math.min(dp(380), getResources().getDisplayMetrics().widthPixels * 2 / 3);
-        screen.addView(panel, new FrameLayout.LayoutParams(width, -1, Gravity.LEFT));
+        screen.addView(panel, new FrameLayout.LayoutParams(television ? width : -1, -1, Gravity.LEFT));
         heading = label(25, Color.WHITE);
         heading.setTypeface(null, Typeface.BOLD);
         panel.addView(heading);
+        if (!television) {
+            listStatus = label(14, 0xffa6bdd4);
+            panel.addView(listStatus);
+        }
         refresh = button("刷新订阅");
         refresh.setOnClickListener(view -> load());
         panel.addView(refresh, new LinearLayout.LayoutParams(-1, dp(50)));
@@ -74,7 +91,16 @@ public final class MainActivity extends Activity {
         panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         TextView help = label(14, 0xffa6bdd4);
         help.setText("确认选台 · 返回关闭列表\n全屏时上下换台，左右换线路");
-        panel.addView(help);
+        if (television) {
+            panel.addView(help);
+        } else {
+            setupTouchControls(screen);
+            screen.setOnApplyWindowInsetsListener((view, insets) -> {
+                view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return insets;
+            });
+        }
         setContentView(screen);
         heading.setText("河南移动 IPTV");
         showStatus(message);
@@ -178,7 +204,7 @@ public final class MainActivity extends Activity {
                 channelIndex = position;
                 routeIndex = 0;
                 selectedRow = row;
-                panel.setVisibility(View.GONE);
+                setListVisible(false);
                 playRequested = true;
                 play();
             });
@@ -257,21 +283,11 @@ public final class MainActivity extends Activity {
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             handledKey = key;
             if (select || channels.isEmpty()) {
-                panel.setVisibility(View.VISIBLE);
-                showStatus(message);
-                renderChannels();
-                if (selectedRow == null) refresh.requestFocus();
+                openChannels();
             } else {
-                if (channelKey) {
-                    int step = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP ? -1 : 1;
-                    channelIndex = (channelIndex + step + channels.size()) % channels.size();
-                    routeIndex = 0;
-                } else {
-                    int count = channels.get(channelIndex).urls.size();
-                    routeIndex = (routeIndex + (key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1) + count) % count;
-                }
-                playRequested = true;
-                play();
+                int step = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP
+                        || key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
+                changePlayback(channelKey, step);
             }
         }
         return true;
@@ -279,20 +295,66 @@ public final class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (panel.getVisibility() == View.VISIBLE && playRequested) {
-            panel.setVisibility(View.GONE);
-            showStatus(message);
+            setListVisible(false);
         } else {
             super.onBackPressed();
         }
     }
 
+    private void setupTouchControls(FrameLayout screen) {
+        touchControls = new LinearLayout(this);
+        touchControls.setBackgroundColor(0xf5101c31);
+        touchControls.setPadding(dp(8), dp(5), dp(8), dp(5));
+        addTouchControl("频道", this::openChannels);
+        addTouchControl("上一台", () -> changePlayback(true, -1));
+        addTouchControl("下一台", () -> changePlayback(true, 1));
+        addTouchControl("换线路", () -> changePlayback(false, 1));
+        screen.addView(touchControls, new FrameLayout.LayoutParams(-1, dp(58), Gravity.BOTTOM));
+        touchControls.setVisibility(View.GONE);
+    }
+
+    private void addTouchControl(String title, Runnable action) {
+        Button control = button(title);
+        control.setTextSize(14);
+        control.setGravity(Gravity.CENTER);
+        control.setPadding(0, 0, 0, 0);
+        control.setOnClickListener(view -> action.run());
+        touchControls.addView(control, new LinearLayout.LayoutParams(0, -1, 1));
+    }
+
+    private void setListVisible(boolean visible) {
+        panel.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (touchControls != null) touchControls.setVisibility(visible ? View.GONE : View.VISIBLE);
+        showStatus(message);
+    }
+
+    private void openChannels() {
+        setListVisible(true);
+        renderChannels();
+        if (selectedRow == null) refresh.requestFocus();
+    }
+
+    private void changePlayback(boolean changeChannel, int step) {
+        if (channels.isEmpty()) return;
+        if (changeChannel) {
+            channelIndex = (channelIndex + step + channels.size()) % channels.size();
+            routeIndex = 0;
+        } else {
+            int count = channels.get(channelIndex).urls.size();
+            routeIndex = (routeIndex + step + count) % count;
+        }
+        playRequested = true;
+        play();
+    }
+
     private void showStatus(String text) {
         message = text;
         status.setText(text);
+        if (listStatus != null) listStatus.setText(text);
         FrameLayout.LayoutParams position = (FrameLayout.LayoutParams) status.getLayoutParams();
-        position.leftMargin = panel.getVisibility() == View.VISIBLE ? panel.getLayoutParams().width : 0;
+        position.leftMargin = television && panel.getVisibility() == View.VISIBLE ? panel.getLayoutParams().width : 0;
         status.setLayoutParams(position);
-        status.setVisibility(View.VISIBLE);
+        status.setVisibility(television || panel.getVisibility() != View.VISIBLE ? View.VISIBLE : View.GONE);
     }
 
     private Button button(String title) {

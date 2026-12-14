@@ -1,6 +1,6 @@
 # 河南移动 IPTV · Android TV
 
-电视端直播客户端，适用于 Android 6.0 及以上。打开应用即可加载 [Elykia093/HA-CMCC-IPTV](https://github.com/Elykia093/HA-CMCC-IPTV) 的 [M3U 订阅](https://elykia093.github.io/HA-CMCC-IPTV/index.m3u)。订阅在线更新，成功加载后在电视本地保存最近一份有效列表。首次使用需要能访问 GitHub Pages。
+Android TV 和安卓手机共用的直播客户端，适用于 Android 6.0 及以上。打开应用即可加载 [Elykia093/HA-CMCC-IPTV](https://github.com/Elykia093/HA-CMCC-IPTV) 的 [M3U 订阅](https://elykia093.github.io/HA-CMCC-IPTV/index.m3u)。订阅在线更新，成功加载后在电视本地保存最近一份有效列表。首次使用需要能访问 GitHub Pages。
 
 ## 安装与遥控器
 
@@ -13,6 +13,10 @@ adb install -r ha-cmcc-iptv-tv.apk
 - 列表内用上下键移动、确认键播放，也可选择「刷新订阅」。
 - 全屏时上下键换台，左右键在当前频道的线路间切换。确认或菜单键打开频道列表。
 - 首次打开停在频道列表，选台后才开始请求视频流。
+
+## 安卓手机
+
+同一个 APK 可装在安卓手机。手机跟随系统横竖屏设置，通过触屏选台。播放页底部有「频道」「上一台」「下一台」「换线路」四个按钮。电视仍使用遥控器，应用根据设备模式显示对应界面。
 
 ## 播放网络
 
