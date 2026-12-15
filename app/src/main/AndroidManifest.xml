@@ -2,13 +2,15 @@
     package="io.github.th2006464.hacmcciptv">
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 开机自启用：Android 10 起系统只放行有悬浮窗权限的应用在开机广播里打开界面（原 APK 也声明了它）。 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application android:label="河南移动 IPTV" android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true" android:banner="@drawable/tv_banner" android:icon="@drawable/tv_banner"
         android:allowBackup="false">
-        <activity android:name=".MainActivity" android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden">
+        <activity android:name=".SplashActivity" android:exported="true" android:configChanges="keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -18,5 +20,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".PlayerActivity" android:exported="false" android:configChanges="keyboardHidden" />
+        <!-- 设置里的「开机自启」打开后才真正启动（BootReceiver 里再判断一次）。 -->
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
