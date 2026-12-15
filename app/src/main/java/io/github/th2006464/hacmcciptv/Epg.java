@@ -84,7 +84,7 @@ final class Epg {
 
     private static final String CACHE = "epg.bin";
     private static final String TAG = "HA-EPG";
-    private static final int MAGIC = 0x48414550;
+    private static final int MAGIC = 0x48414551;
     private static final int LIMIT = 160 * 1024 * 1024;
     private static final long FRESH = 6 * 60 * 60 * 1000L;
     private static final long RETRY = 10 * 60 * 1000L;
@@ -360,7 +360,17 @@ final class Epg {
             list.add(new Programme(start, stop, title, desc.length() > 2000 ? desc.substring(0, 2000) : desc));
         }
         Comparator<Programme> order = (first, second) -> Long.compare(first.start, second.start);
-        for (List<Programme> list : lists.values()) Collections.sort(list, order);
+        for (List<Programme> list : lists.values()) {
+            Collections.sort(list, order);
+            // 有的节目单会把同一条节目连着写两遍，重复的不留，否则“下一节目”会和当前节目同名。
+            for (int index = list.size() - 1; index > 0; index--) {
+                Programme programme = list.get(index);
+                Programme previous = list.get(index - 1);
+                if (programme.start == previous.start && programme.stop == previous.stop && programme.title.equals(previous.title)) {
+                    list.remove(index);
+                }
+            }
+        }
         return target;
     }
 

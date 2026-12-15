@@ -859,7 +859,8 @@ public final class PlayerActivity extends Activity {
         barName.setText(channel.name);
         barLine.setText("线路" + (route + 1) + "/" + channel.urls.size());
         updateProgrammes();
-        bottomBar.setVisibility(View.VISIBLE);
+        // 浮层开着的时候不出节目条：重试也会走到这里，字会透过列表面板压在频道行上。
+        bottomBar.setVisibility(channelList.shown() || settingsPanel.shown() || exitDialog.shown() ? View.GONE : View.VISIBLE);
         handler.removeCallbacks(barTask);
     }
 
@@ -934,21 +935,30 @@ public final class PlayerActivity extends Activity {
     }
 
     void openChannelList() {
+        hideBar();
         settingsPanel.hide();
         exitDialog.hide();
         channelList.open();
     }
 
     void openSettings(boolean fromExit) {
+        hideBar();
         channelList.hide();
         exitDialog.hide();
         settingsPanel.open(fromExit);
     }
 
     void openExit() {
+        hideBar();
         channelList.hide();
         settingsPanel.hide();
         exitDialog.open();
+    }
+
+    /** 打开浮层时收起底部节目条：列表面板是半透明的，条上的字会透出来压在频道行上。 */
+    private void hideBar() {
+        handler.removeCallbacks(barTask);
+        bottomBar.setVisibility(View.GONE);
     }
 
     void closeOverlays() {
