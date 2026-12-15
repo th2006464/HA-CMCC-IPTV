@@ -1,8 +1,10 @@
 package io.github.th2006464.hacmcciptv;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import java.util.ArrayList;
@@ -32,6 +34,9 @@ final class TvList extends ScrollView {
     private int selected = -1;
     private boolean highlight = true;
     private boolean pendingScroll;
+    /** 刚加进来的行还没布局，位置都是 0，这时的滚动目标算不出来。 */
+    private boolean unlaid;
+    private ValueAnimator scrolling;
 
     TvList(Context context, Binder binder) {
         super(context);
@@ -67,6 +72,7 @@ final class TvList extends ScrollView {
 
     void setItems(int total) {
         count = total;
+        if (rows.size() != count) unlaid = true;
         while (rows.size() > count) column.removeView(rows.remove(rows.size() - 1));
         while (rows.size() < count) {
             View row = binder.create();
@@ -114,12 +120,24 @@ final class TvList extends ScrollView {
             scrollTo(0, 0);
             return;
         }
-        if (getHeight() == 0 || getWidth() == 0) {
-            // 浮层还没布局：等 onLayout 后直接定位，不做动画。
+        if (unlaid || getHeight() == 0 || getWidth() == 0) {
+            // 浮层还没布局，或者新行还没量过：等 onLayout 后直接定位，不做动画。
+            // 这时算出来的目标是 0，再滚过去会把 onLayout 的定位冲掉。
             pendingScroll = true;
             return;
         }
-        smoothScrollTo(0, target());
+        smooth(target());
+    }
+
+    /** 滚动动画自己驱动，行数变了的时候能停下来，不挡 onLayout 的定位。 */
+    private void smooth(int target) {
+        if (scrolling != null) scrolling.cancel();
+        if (getScrollY() == target) return;
+        scrolling = ValueAnimator.ofInt(getScrollY(), target);
+        scrolling.setDuration(250L);
+        scrolling.setInterpolator(new DecelerateInterpolator());
+        scrolling.addUpdateListener(animation -> scrollTo(0, (Integer) animation.getAnimatedValue()));
+        scrolling.start();
     }
 
     private int target() {
@@ -134,8 +152,13 @@ final class TvList extends ScrollView {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
+        unlaid = false;
         if (pendingScroll && selected >= 0 && selected < rows.size()) {
             pendingScroll = false;
+            if (scrolling != null) {
+                scrolling.cancel();
+                scrolling = null;
+            }
             scrollTo(0, target());
         }
     }
