@@ -1,0 +1,10 @@
+﻿域名,端口,已观察到的接口路径
+yd-aaa.hnnrtv.com,32768,/aaa/login
+yd-channel.hnnrtv.com,32764,/live/channelListVerMd5
+yd-live.hnnrtv.com,32766,/live/carouselChannelListVer /live/channelTopMenuExList /live/channelTopMenuList /live/channelTypeList /live/getChannelBillByMD5 /live/livePackage
+yd-pic.hnnrtv.com,32771,
+yd-start.hnnrtv.com,32765,/startUp/config /startUp/liveOrderImg /startUp/runimg
+yd-ttl.hnnrtv.com,32767,/ttl/life
+yd-upgrade.hnnrtv.com,32769,/upgrade/seach
+yd-vod.hnnrtv.com,32772,/vod/adImage /vod/flowService /vod/getEpgPage
+yddata.hnnrtv.com,8007,
